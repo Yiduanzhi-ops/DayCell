@@ -391,6 +391,37 @@
 }
 .pgroup:last-child { margin-bottom: 0; }
 .pgroup:hover { background: var(--bg-hover); border-color: var(--accent-line); }
+/* v8.117 组拖拽：包裹层接 pointer 事件；拖拽期间禁选中，被拖的卡抬起来 */
+.plist { display: block; }
+.plistDragging { user-select: none; -webkit-user-select: none; }
+.pgroupDragging {
+  position: relative;
+  z-index: 2;
+  background: var(--bg);
+  border-color: var(--accent-line);
+  box-shadow: 0 6px 18px rgba(0, 0, 0, .12);
+  cursor: grabbing;
+}
+/* 拖拽柄：细点阵，常态很淡不抢目标名；触摸目标用 padding 撑到 20px 高，touch-action 交给脚本 */
+.pdrag {
+  flex: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 20px;
+  margin: 0 0 0 -4px;
+  padding: 0;
+  color: var(--ink-4);
+  background: transparent;
+  border: 0;
+  border-radius: 4px;
+  cursor: grab;
+  touch-action: none;
+}
+.pdrag svg { display: block; fill: currentColor; }
+.pdrag:hover { color: var(--ink-3); background: var(--bg-hover); }
+.pdrag:active { cursor: grabbing; }
 .pgroupH { display: flex; align-items: center; gap: 7px; min-width: 0; padding: 1px 0 4px; }
 .pgoal {
   min-width: 0; font-size: 13px; font-weight: 600; color: var(--ink);

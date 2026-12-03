@@ -8,11 +8,19 @@ import type { JSX } from 'react'
 import { useApp } from '@/app/context'
 import styles from './ChangelogView.module.css'
 
-const CURRENT_VERSION = 'v8.116'
+const CURRENT_VERSION = 'v8.117'
 export { CURRENT_VERSION }
 
 /** 版本要点（倒序：最新在最前）。维护约定：发版时在数组头部插入新条目。 */
 const CHANGELOG: { version: string; date: string; items: string[] }[] = [
+  {
+    version: 'v8.117',
+    date: '2026-12-03',
+    items: [
+      '「目标推进」可以调顺序了：按住组名左边的六点手柄上下拖，整组跟着走，这个顺序以后每天都沿用',
+      '组内自动按打卡状态排：没打卡的排在上面，打过卡的沉到最后，不用手动挪',
+    ],
+  },
   {
     version: 'v8.116',
     date: '2026-11-29',

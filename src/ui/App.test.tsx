@@ -1158,3 +1158,78 @@ describe('v8.13 想法 tab（5 tab 布局 / 列表 / 分页 / 点击进日视图
     expect(within(prog).queryByRole('button', { name: '今天打卡：背单词' })).not.toBeInTheDocument()
   })
 })
+
+// ---------------------------------------------------------------------------
+// v8.117 今日「目标推进」：组可拖（B 方案），组内不拖
+// ---------------------------------------------------------------------------
+describe('v8.117 目标推进拖拽排序', () => {
+  /** 建目标 + 子任务 + 开「每日推进」，走 store 的真实 action 通道 */
+  async function addProgressGoal(store: Awaited<ReturnType<typeof renderApp>>, goal: string, sub: string) {
+    await store.getState().createGoal(goal, '')
+    const gid = store.getState().goalList.find((x) => x.goal.title === goal)!.goal.id
+    await store.getState().createSubtask({ goalId: gid, title: sub })
+    await store.getState().openGoal(gid)
+    const sid = store.getState().goalDetail!.subtasks.find((x) => x.title === sub)!.id
+    await store.getState().pinSubtaskToDaily(sid)
+    return gid
+  }
+
+  it('拖组头把第一组拖到最下：UI 立即换序、progressOrder 落库、单组不给柄', async () => {
+    const store = await renderApp()
+    await waitFor(() => expect(document.body.textContent).toContain('2026 年 9 月 29 日'))
+
+    // 先只建一个组 → 不给拖拽柄（拖了也没意义）
+    await addProgressGoal(store, '甲目标', '甲任务')
+    fireEvent.click(screen.getByRole('tab', { name: '今天' }))
+    const mid = (id: string): HTMLElement => {
+      const all = screen.getAllByTestId(id)
+      return all.length === 1 ? all[0]! : all[1]!
+    }
+    await waitFor(() => expect(within(mid('progress-section')).getByText('甲任务')).toBeInTheDocument())
+    expect(within(mid('progress-section')).queryByRole('button', { name: /拖动排序/ })).toBeNull()
+
+    // 再补两组 → 三个组头，各带一个柄
+    await addProgressGoal(store, '乙目标', '乙任务')
+    await addProgressGoal(store, '丙目标', '丙任务')
+    fireEvent.click(screen.getByRole('tab', { name: '今天' }))
+
+    const order = (): string[] =>
+      [...mid('progress-section').querySelectorAll<HTMLElement>('[data-gid]')].map((el) =>
+        (el.getAttribute('title') ?? '').replace('打开目标：', ''),
+      )
+    await waitFor(() => expect(order()).toEqual(['甲目标', '乙目标', '丙目标']))
+    expect(within(mid('progress-section')).getAllByRole('button', { name: /拖动排序/ })).toHaveLength(3)
+
+    // jsdom 没有布局：按渲染顺序给三张卡几何（每张 100px 高）
+    const cards = [...mid('progress-section').querySelectorAll<HTMLElement>('[data-gid]')]
+    cards.forEach((el, i) => {
+      el.getBoundingClientRect = () =>
+        ({ top: i * 100, height: 100, bottom: i * 100 + 100, left: 0, right: 300, width: 300, x: 0, y: i * 100, toJSON: () => ({}) }) as DOMRect
+    })
+
+    // 按住第一组的柄 → 拖到底部 → 松手
+    const handle = within(mid('progress-section')).getByRole('button', { name: '拖动排序：甲目标' })
+    const wrap = cards[0]!.parentElement!
+    fireEvent.pointerDown(handle, { pointerId: 1, clientY: 10, bubbles: true })
+    fireEvent.pointerMove(wrap, { pointerId: 1, clientY: 350, bubbles: true })
+    fireEvent.pointerUp(wrap, { pointerId: 1, clientY: 350, bubbles: true })
+
+    await waitFor(() => expect(order()).toEqual(['乙目标', '丙目标', '甲目标']))
+    // store 的 detail 已按新序重排（乐观更新 + 重聚合后一致）
+    expect(store.getState().detail?.progress.map((g) => g.goalTitle)).toEqual(['乙目标', '丙目标', '甲目标'])
+
+    // 顺序写进了 goal.progressOrder（0/1/2），切到目标页读回真实记录
+    fireEvent.click(screen.getByRole('tab', { name: '目标' }))
+    await waitFor(() => expect(store.getState().goalList).toHaveLength(3))
+    const byOrder = store
+      .getState()
+      .goalList.slice()
+      .sort((a, b) => (a.goal.progressOrder ?? 99) - (b.goal.progressOrder ?? 99))
+      .map((x) => x.goal.title)
+    expect(byOrder).toEqual(['乙目标', '丙目标', '甲目标'])
+
+    // 回今日页仍是这个顺序（跨天沿用靠的就是这个字段）
+    fireEvent.click(screen.getByRole('tab', { name: '今天' }))
+    await waitFor(() => expect(order()).toEqual(['乙目标', '丙目标', '甲目标']))
+  })
+})
