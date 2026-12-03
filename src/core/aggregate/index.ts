@@ -493,15 +493,33 @@ function buildProgress(
     }
   }
 
-  // 顺序：todos 是按 id（uuid）索引取出的，天然乱序。这里统一按**子任务在目标里的
-  // 创建顺序**排——与目标详情页看到的顺序一致，刷新/换设备都不会跳。
+  // 组内顺序（v8.117）：先看**今天打卡状态**——未打卡在上、已打卡沉底，当天的活先摆在眼前；
+  // 同一状态内仍按**子任务在目标里的创建顺序**排（与目标详情页看到的顺序一致，刷新/换设备都不会跳）。
   const born = (subtaskId: string): number => subMap.get(subtaskId)?.createdAt ?? 0
+  const doneRank = (x: { done: boolean }): number => (x.done ? 1 : 0)
   for (const group of groups.values()) {
-    group.items.sort((a, b) => born(a.subtaskId) - born(b.subtaskId) || a.todoId.localeCompare(b.todoId))
+    group.items.sort(
+      (a, b) =>
+        doneRank(a) - doneRank(b) ||
+        born(a.subtaskId) - born(b.subtaskId) ||
+        a.todoId.localeCompare(b.todoId),
+    )
   }
-  return [...groups.values()].sort(
-    (a, b) => born(a.items[0]!.subtaskId) - born(b.items[0]!.subtaskId) || a.goalId.localeCompare(b.goalId),
-  )
+  // 组间顺序（v8.117）：拖过的手工序号优先（小的在前）；没拖过的（含之后新挑进来的目标）
+  // 一律排在拖过的之后，内部仍按「组内最早子任务 createdAt」——新组沉底，不打乱已经排好的顺序。
+  const groupRank = (g: ProgressGroup): number | undefined => goalMap.get(g.goalId)?.progressOrder
+  const groupBorn = (g: ProgressGroup): number =>
+    g.items.reduce((min, x) => Math.min(min, born(x.subtaskId)), Number.POSITIVE_INFINITY)
+  const cmpGroup = (a: ProgressGroup, b: ProgressGroup): number => {
+    const ra = groupRank(a)
+    const rb = groupRank(b)
+    const ha = ra === undefined
+    const hb = rb === undefined
+    if (ha !== hb) return ha ? 1 : -1
+    if (!ha && !hb && ra !== rb) return ra! - rb!
+    return groupBorn(a) - groupBorn(b) || a.goalId.localeCompare(b.goalId)
+  }
+  return [...groups.values()].sort(cmpGroup)
 }
 
 /**

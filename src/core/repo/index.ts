@@ -314,6 +314,8 @@ export interface GoalRepo {
   setFavorite(id: string, favorite: boolean): Promise<GoalRecord>
   /** v9.49 补漏回跳：记录/清除被补漏打断的当前阶段（null = 清除字段） */
   setResumeStage(id: string, stageId: string | null): Promise<GoalRecord>
+  /** v8.117 今日「目标推进」组顺序：写入序号；null = 清除并回落 createdAt */
+  setProgressOrder(id: string, order: number | null): Promise<GoalRecord>
   /** 软删目标，**连带软删其全部阶段**（单事务） */
   softDelete(id: string): Promise<void>
 }
@@ -969,6 +971,14 @@ export function createRepos(deps: RepoDeps): Repos {
       const next: GoalRecord = { ...rec }
       if (stageId) next.resumeStageId = String(stageId).slice(0, 64)
       else delete next.resumeStageId
+      return store.put<GoalRecord>('goals', next)
+    },
+
+    async setProgressOrder(id, order) {
+      const rec = await mustGet<GoalRecord>('goals', id)
+      const next: GoalRecord = { ...rec }
+      if (order === null || !Number.isFinite(order)) delete next.progressOrder
+      else next.progressOrder = order
       return store.put<GoalRecord>('goals', next)
     },
 

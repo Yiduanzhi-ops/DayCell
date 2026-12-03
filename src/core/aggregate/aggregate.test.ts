@@ -1289,3 +1289,84 @@ describe('v8.107 目标推进（DayDetail.progress）', () => {
     expect(d2.progress[0]!.stageTitle).toBe('第二阶段 · 刷真题')
   })
 })
+
+// ---------------------------------------------------------------------------
+// v8.117 目标推进：组可拖（progressOrder）+ 组内按打卡状态自动排
+// ---------------------------------------------------------------------------
+
+describe('v8.117 目标推进排序', () => {
+  const D = k('2026-09-29')
+  /** 测试用可控时钟：只有 advance 才会推进 createdAt，setTimeout 没用 */
+  const tick = (): void => {
+    clock.advance(1)
+  }
+
+  /** 一个目标 + 一个子任务，挑进今天 */
+  async function seedGoalWithSub(goalTitle: string, subTitle: string) {
+    const g = await repos.goals.create({ title: goalTitle, note: '' })
+    const st = await repos.subtasks.create({ goalId: g.id, title: subTitle })
+    await repos.todos.create(D, subTitle, undefined, undefined, st.id, g.title)
+    return { g, st }
+  }
+
+  it('组内：未打卡在上、已打卡沉底；同状态内仍按子任务创建顺序', async () => {
+    const g = await repos.goals.create({ title: '考研', note: '' })
+    const a = await repos.subtasks.create({ goalId: g.id, title: '背单词' })
+    tick()
+    const b = await repos.subtasks.create({ goalId: g.id, title: '做套卷' })
+    tick()
+    const c = await repos.subtasks.create({ goalId: g.id, title: '改错题' })
+    const ta = await repos.todos.create(D, '背单词', undefined, undefined, a.id, g.title)
+    await repos.todos.create(D, '做套卷', undefined, undefined, b.id, g.title)
+    await repos.todos.create(D, '改错题', undefined, undefined, c.id, g.title)
+
+    const before = await agg.aggregateDayDetail(D)
+    expect(before.progress[0]!.items.map((x) => x.text)).toEqual(['背单词', '做套卷', '改错题'])
+
+    // 把最早那条打卡 → 它该沉到组尾，其余保持创建顺序
+    await repos.todos.toggle(ta.id, D)
+    const after = await agg.aggregateDayDetail(D)
+    expect(after.progress[0]!.items.map((x) => x.text)).toEqual(['做套卷', '改错题', '背单词'])
+    expect(after.progress[0]!.items.map((x) => x.done)).toEqual([false, false, true])
+  })
+
+  it('组间：写过的 progressOrder 决定先后，未写的沉底且不打乱已排好的顺序', async () => {
+    const g1 = await seedGoalWithSub('目标甲', '甲任务')
+    tick()
+    const g2 = await seedGoalWithSub('目标乙', '乙任务')
+
+    // 默认按「组内最早子任务 createdAt」→ 甲在前
+    expect((await agg.aggregateDayDetail(D)).progress.map((x) => x.goalTitle)).toEqual(['目标甲', '目标乙'])
+
+    // 只给乙写 0：有手工序号的排在前
+    await repos.goals.setProgressOrder(g2.g.id, 0)
+    expect((await agg.aggregateDayDetail(D)).progress.map((x) => x.goalTitle)).toEqual(['目标乙', '目标甲'])
+
+    // 两个都写：按序号升序
+    await repos.goals.setProgressOrder(g1.g.id, 0)
+    await repos.goals.setProgressOrder(g2.g.id, 1)
+    expect((await agg.aggregateDayDetail(D)).progress.map((x) => x.goalTitle)).toEqual(['目标甲', '目标乙'])
+
+    // 新挑进来一个没排过的目标 → 沉底，不挤动前两个
+    await seedGoalWithSub('目标丙', '丙任务')
+    expect((await agg.aggregateDayDetail(D)).progress.map((x) => x.goalTitle)).toEqual([
+      '目标甲',
+      '目标乙',
+      '目标丙',
+    ])
+  })
+
+  it('setProgressOrder(null) 清掉字段，回落 createdAt 顺序', async () => {
+    const g1 = await seedGoalWithSub('目标甲', '甲任务')
+    tick()
+    const g2 = await seedGoalWithSub('目标乙', '乙任务')
+    await repos.goals.setProgressOrder(g2.g.id, 0)
+    expect((await agg.aggregateDayDetail(D)).progress.map((x) => x.goalTitle)).toEqual(['目标乙', '目标甲'])
+
+    await repos.goals.setProgressOrder(g2.g.id, null)
+    const rec = (await repos.goals.all()).find((x) => x.id === g2.g.id)!
+    expect(rec.progressOrder).toBeUndefined()
+    expect((await agg.aggregateDayDetail(D)).progress.map((x) => x.goalTitle)).toEqual(['目标甲', '目标乙'])
+    expect(g1.g.id).toBeTruthy()
+  })
+})

@@ -343,6 +343,8 @@ export interface AppState {
   setGoalDone(id: string, done: boolean): Promise<boolean>
   /** v8.43 目标收藏/取消收藏（列表置顶；仅目标列表页操作） */
   toggleGoalFavorite(id: string): Promise<void>
+  /** v8.117 今日「目标推进」目标组重排：按传入顺序写 progressOrder（0..n-1） */
+  reorderProgressGoals(goalIds: string[]): Promise<boolean>
   /** 删目标（连带其全部阶段，repo 维护） */
   deleteGoal(id: string): Promise<boolean>
   // ---- v9.14：目标文件夹（创建/删除/折叠；不嵌套；删夹不删目标） ----
@@ -1634,6 +1636,33 @@ export function createAppStore(
         get().showToast(next ? '已收藏' : '已取消收藏')
       } catch (e) {
         get().showToast(errMsg(e))
+      }
+    },
+
+    async reorderProgressGoals(goalIds) {
+      // v8.117 乐观更新：先把内存里这份 detail 的组顺序排好，再落库。
+      // 否则松手瞬间 preview 清空、写库还没完成，列表会先弹回旧序再跳到新序（同 v9.37 习惯页的闪屏）。
+      // dataVer+1 让 dayCache 立刻过期，UI 改读这份已排好的 detail。
+      const cur = get().detail
+      if (cur && cur.progress.length > 0) {
+        const byId = new Map(cur.progress.map((g) => [g.goalId, g] as const))
+        const next = goalIds
+          .map((id) => byId.get(id))
+          .filter((g): g is (typeof cur.progress)[number] => g !== undefined)
+        if (next.length === cur.progress.length) {
+          set({ detail: { ...cur, progress: next } })
+        }
+      }
+      try {
+        for (let i = 0; i < goalIds.length; i += 1) {
+          await repos.goals.setProgressOrder(goalIds[i]!, i)
+        }
+        set({ dataVer: get().dataVer + 1 })
+        await get().refresh()
+        return true
+      } catch (e) {
+        get().showToast(errMsg(e))
+        return false
       }
     },
 
