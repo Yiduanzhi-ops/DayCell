@@ -131,3 +131,36 @@
   outline-offset: 2px;
   border-radius: 6px;
 }
+
+/* v8.119 待办提醒：提前量档位（4 个胶囊，选中填色） */
+.chips {
+  display: flex;
+  gap: 6px;
+  flex: none;
+}
+
+.chip {
+  border: 1px solid var(--line);
+  background: transparent;
+  color: var(--ink-3);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1;
+  padding: 7px 9px;
+  border-radius: 999px;
+  cursor: pointer;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.chip:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.chipOn {
+  background: var(--accent, #2e4ba6);
+  border-color: transparent;
+  color: #fff;
+  font-weight: 600;
+}

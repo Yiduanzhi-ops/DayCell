@@ -8,11 +8,20 @@ import type { JSX } from 'react'
 import { useApp } from '@/app/context'
 import styles from './ChangelogView.module.css'
 
-const CURRENT_VERSION = 'v8.118'
+const CURRENT_VERSION = 'v8.119'
 export { CURRENT_VERSION }
 
 /** 版本要点（倒序：最新在最前）。维护约定：发版时在数组头部插入新条目。 */
 const CHANGELOG: { version: string; date: string; items: string[] }[] = [
+  {
+    version: 'v8.119',
+    date: '2026-12-07',
+    items: [
+      '桌面版新增「待办提醒」：待办上设了时刻，到点前几分钟单独弹一条，不用等早晚那两条',
+      '提前量可选 5 / 10 / 15 / 30 分钟；同一分钟到点的几件会合并成一条，不会连着炸你',
+      '开始型到点就不再发；截止型过了点还会再催 30 分钟，免得把交房租这种事拖过去',
+    ],
+  },
   {
     version: 'v8.118',
     date: '2026-12-07',

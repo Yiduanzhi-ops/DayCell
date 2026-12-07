@@ -9,6 +9,7 @@
  */
 import type { JSX } from 'react'
 import { useApp } from '@/app/context'
+import { LEAD_OPTIONS } from '@/core/notify'
 import styles from './SettingsView.module.css'
 
 export function SettingsView(): JSX.Element {
@@ -150,6 +151,60 @@ export function SettingsView(): JSX.Element {
                 </div>
               </div>
               <div className={styles.hint}>按本机时区；改完立即生效，错过触发点一小时内仍会补发</div>
+
+              <div className={styles.groupTitle}>待办提醒</div>
+              <div className={styles.group}>
+                <div className={styles.row}>
+                  <div className={styles.rowText}>
+                    <div className={styles.rowTitle}>提前提醒</div>
+                    <div className={styles.rowDesc}>
+                      待办上设了时刻，就在到点前单独提醒一次（只提醒今天）
+                    </div>
+                  </div>
+                  <button
+                    role="switch"
+                    aria-checked={desktopNotify.todoEnabled}
+                    aria-label="待办提前提醒"
+                    className={
+                      desktopNotify.todoEnabled
+                        ? `${styles.switch} ${styles.switchOn}`
+                        : styles.switch
+                    }
+                    onClick={() =>
+                      void setDesktopNotify({ todoEnabled: !desktopNotify.todoEnabled })
+                    }
+                  >
+                    <span className={styles.knob} />
+                  </button>
+                </div>
+                <div className={styles.row}>
+                  <div className={styles.rowText}>
+                    <div className={styles.rowTitle}>提前</div>
+                    <div className={styles.rowDesc}>同一分钟的多件会合并成一条</div>
+                  </div>
+                  <div className={styles.chips} role="group" aria-label="提前多少分钟">
+                    {LEAD_OPTIONS.map((m) => (
+                      <button
+                        key={m}
+                        type="button"
+                        disabled={!desktopNotify.enabled || !desktopNotify.todoEnabled}
+                        aria-pressed={desktopNotify.leadMin === m}
+                        className={
+                          desktopNotify.leadMin === m
+                            ? `${styles.chip} ${styles.chipOn}`
+                            : styles.chip
+                        }
+                        onClick={() => void setDesktopNotify({ leadMin: m })}
+                      >
+                        {m}
+                      </button>
+                    ))}
+                  </div>
+                </div>
+              </div>
+              <div className={styles.hint}>
+                开始型到点就不再发；截止型过了点还会催 30 分钟，免得错过交房租这种事
+              </div>
             </>
           )}
         </div>

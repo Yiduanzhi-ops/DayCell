@@ -784,6 +784,7 @@ pub fn run() {
             ball_drag,
             notify::notify_set_prefs,
             notify::notify_send,
+            notify::notify_set_schedule,
             notify::notify_ready
         ])
         .setup(|app| {

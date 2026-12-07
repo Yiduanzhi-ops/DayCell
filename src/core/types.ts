@@ -306,6 +306,8 @@ export const SETTING_KEYS = [
   'notify:enabled',
   'notify:morning',
   'notify:evening',
+  'notify:todo',
+  'notify:lead',
 ] as const
 
 export type SettingKey = (typeof SETTING_KEYS)[number]

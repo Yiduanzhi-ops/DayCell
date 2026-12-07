@@ -9,7 +9,7 @@
 import { describe, expect, it } from 'vitest'
 import type { DayDetail } from '@/core/aggregate'
 import type { TodoRecord } from '@/core/types'
-import { buildDigest } from './notify'
+import { buildDigest, buildSchedule, parseAt } from './notify'
 
 function detail(over: Partial<DayDetail>): DayDetail {
   return {
@@ -87,5 +87,57 @@ describe('v8.118 桌面提醒摘要', () => {
 
   it('晚间：没安排 → 不打扰', () => {
     expect(buildDigest(detail({}), 'evening').title).toBe('')
+  })
+})
+
+describe('v8.119 待办时刻表', () => {
+  it('只取未完成、没顺延出去、且时刻合法的待办', () => {
+    const d = detail({
+      todos: [
+        { ...todo('写周报'), time: '9:00' } as never,
+        { ...todo('已做完', true), time: '10:00' } as never,
+        { ...todo('没设时刻') } as never,
+        { ...todo('顺延走了'), time: '11:00', rolledTo: '2026-12-08' } as never,
+        { ...todo('时刻乱写'), time: '25:70' } as never,
+      ],
+    })
+    expect(buildSchedule(d)).toEqual([
+      { id: '写周报', text: '写周报', at: '09:00', kind: 'at' },
+    ])
+  })
+
+  it('截止型与提醒型分开传，文案才能分清「开始」和「截止」', () => {
+    const d = detail({
+      todos: [
+        { ...todo('交房租'), time: '17:20', timeType: 'due', deadline: '2026-12-07' } as never,
+        { ...todo('开会'), time: '15:00', timeType: 'at' } as never,
+        { ...todo('老数据'), time: '16:00' } as never,
+      ],
+    })
+    expect(buildSchedule(d).map((i) => `${i.text}:${i.kind}`)).toEqual([
+      '交房租:due',
+      '开会:at',
+      '老数据:at',
+    ])
+  })
+
+  it('截止型只在截止当天提醒，未到期的不进表', () => {
+    const d = detail({
+      todos: [
+        { ...todo('后天截止'), time: '17:20', timeType: 'due', deadline: '2026-12-09' } as never,
+        { ...todo('今天截止'), time: '17:20', timeType: 'due', deadline: '2026-12-07' } as never,
+        { ...todo('无截止日的截止型'), time: '17:20', timeType: 'due' } as never,
+      ],
+    })
+    expect(buildSchedule(d).map((i) => i.text)).toEqual(['今天截止'])
+  })
+
+  it('parseAt 补零与越界', () => {
+    expect(parseAt('9:05')).toBe('09:05')
+    expect(parseAt('09:05')).toBe('09:05')
+    expect(parseAt('24:00')).toBeNull()
+    expect(parseAt('12:60')).toBeNull()
+    expect(parseAt('')).toBeNull()
+    expect(parseAt(undefined)).toBeNull()
   })
 })

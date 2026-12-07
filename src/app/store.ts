@@ -63,7 +63,15 @@ import {
   type SyncStatus,
   type GiteeConfig,
 } from '@core'
-import { buildDigest, DEFAULT_NOTIFY_PREFS, type Digest, type DigestSlot, type NotifyPrefs } from '@/core/notify'
+import {
+  buildDigest,
+  buildSchedule,
+  DEFAULT_NOTIFY_PREFS,
+  type Digest,
+  type DigestSlot,
+  type NotifyPrefs,
+  type ScheduleItem,
+} from '@/core/notify'
 import type { CoreBundle } from './bootstrap'
 import { desktopShell, dnInvoke, dnListen, type DigestRequest } from './desktopNotify'
 import { buildTransport, readSyncConfig, writeSyncConfig } from './sync'
@@ -439,6 +447,8 @@ export interface AppState {
   initDesktopNotify(): Promise<void>
   /** 按「今天」的真实数据算摘要（不看用户当前翻到哪一天） */
   buildTodayDigest(slot: DigestSlot): Promise<Digest>
+  /** 把今天有时刻的未完成待办推给 Rust（启动、数据变更、改设置后都要推） */
+  pushSchedule(): Promise<void>
 
   // ---- v8.22：首次使用引导 ----
   openOnboarding(): void
@@ -518,6 +528,8 @@ export function createAppStore(
   let rolloverBound = false
   /** v8.118 桌面提醒的摘要监听只挂一次 */
   let notifyBound = false
+  /** v8.119 时刻表重推做 0.8s 合并：勾选/编辑会连着触发好几次 refresh */
+  let scheduleTimer: ReturnType<typeof setTimeout> | null = null
   let toastSeq = 0
 
   /** v9.46 复盘自动句：按行移除；复盘变空则软删当天（v8.103 已不再写入，只留清理） */
@@ -779,6 +791,15 @@ export function createAppStore(
         if (seq !== loadSeq) return
         set({ loading: false })
         get().showToast(errMsg(e))
+      } finally {
+        // v8.119：任何写操作都会走到 refresh，这里统一把「今天有时刻的待办」重推给 Rust。
+        // 0.8 秒合并：连续勾选/编辑只推最后一次，表是幂等的。
+        if (!scheduleTimer) {
+          scheduleTimer = setTimeout(() => {
+            scheduleTimer = null
+            void get().pushSchedule()
+          }, 800)
+        }
       }
     },
 
@@ -2467,6 +2488,8 @@ export function createAppStore(
       await repos.settings.set('notify:enabled', next.enabled)
       await repos.settings.set('notify:morning', next.morning)
       await repos.settings.set('notify:evening', next.evening)
+      await repos.settings.set('notify:todo', next.todoEnabled)
+      await repos.settings.set('notify:lead', next.leadMin)
       await dnInvoke('notify_set_prefs', { prefs: next })
     },
 
@@ -2477,6 +2500,8 @@ export function createAppStore(
         enabled: (await repos.settings.get('notify:enabled', true)) as boolean,
         morning: (await repos.settings.get('notify:morning', DEFAULT_NOTIFY_PREFS.morning)) as string,
         evening: (await repos.settings.get('notify:evening', DEFAULT_NOTIFY_PREFS.evening)) as string,
+        todoEnabled: (await repos.settings.get('notify:todo', DEFAULT_NOTIFY_PREFS.todoEnabled)) as boolean,
+        leadMin: (await repos.settings.get('notify:lead', DEFAULT_NOTIFY_PREFS.leadMin)) as number,
       }
       set({ desktopNotify: prefs })
       await dnInvoke('notify_set_prefs', { prefs })
@@ -2495,12 +2520,21 @@ export function createAppStore(
         })
       }
       await dnInvoke('notify_ready')
+      await get().pushSchedule()
     },
 
     async buildTodayDigest(slot) {
       const today = get().today
       const detail = await aggregates.aggregateDayDetail(today, { today })
       return buildDigest(detail, slot)
+    },
+
+    async pushSchedule() {
+      if (!desktopShell()) return
+      const today = get().today
+      const detail = await aggregates.aggregateDayDetail(today, { today })
+      const items: ScheduleItem[] = buildSchedule(detail)
+      await dnInvoke('notify_set_schedule', { items })
     },
 
     // ---- v8.22：首次使用引导 ----
