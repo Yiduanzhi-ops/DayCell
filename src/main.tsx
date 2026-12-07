@@ -62,6 +62,10 @@ async function main(): Promise<void> {
   tapGuardInit()
   createRoot(el).render(<App store={store} />)
 
+  // v8.118：桌面提醒接线（仅 Tauri 壳内生效；网页/PWA 直接 no-op）。
+  // Rust 那边只负责「到点喊一声」，摘要内容一律由前端按今天的真实数据算，避免口径漂移。
+  void store.getState().initDesktopNotify()
+
   // v8.1：启动后台拉取——不在首屏关键路径；失败静默（本地照常用，下次打开重试）
   if (cfg) void syncEngine.pull().catch(() => {})
 

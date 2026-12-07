@@ -24,6 +24,11 @@ export function SettingsView(): JSX.Element {
   const showReview = useApp((s) => s.showReview)
   const setSectionVisible = useApp((s) => s.setSectionVisible)
 
+  // ---- v8.118：桌面提醒（只有桌面壳有系统通知，网页/PWA 不显示这一组）----
+  const isDesktop = !!import.meta.env.VITE_TAURI
+  const desktopNotify = useApp((s) => s.desktopNotify)
+  const setDesktopNotify = useApp((s) => s.setDesktopNotify)
+
   const sections: { key: 'todo' | 'progress' | 'habits' | 'notes' | 'review'; title: string; desc: string; on: boolean }[] = [
     { key: 'todo', title: '待办', desc: '今天要做的事、截止与提醒', on: showTodo },
     { key: 'progress', title: '目标推进', desc: '从目标里挑进来的子任务，每天打一次卡', on: showProgress },
@@ -85,6 +90,68 @@ export function SettingsView(): JSX.Element {
           </div>
 
           <div className={styles.hint}>关掉的模块只是不在今日视图显示，内容不会删除；想看时随时打开</div>
+
+          {isDesktop && (
+            <>
+              <div className={styles.groupTitle}>桌面提醒</div>
+              <div className={styles.group}>
+                <div className={styles.row}>
+                  <div className={styles.rowText}>
+                    <div className={styles.rowTitle}>每日提醒</div>
+                    <div className={styles.rowDesc}>
+                      到点用系统通知告诉你今天还剩什么（仅桌面版，数据不出本机）
+                    </div>
+                  </div>
+                  <button
+                    role="switch"
+                    aria-checked={desktopNotify.enabled}
+                    aria-label="每日提醒"
+                    className={
+                      desktopNotify.enabled
+                        ? `${styles.switch} ${styles.switchOn}`
+                        : styles.switch
+                    }
+                    onClick={() => void setDesktopNotify({ enabled: !desktopNotify.enabled })}
+                  >
+                    <span className={styles.knob} />
+                  </button>
+                </div>
+                <div className={styles.row}>
+                  <div className={styles.rowText}>
+                    <div className={styles.rowTitle}>早上</div>
+                    <div className={styles.rowDesc}>今天本来没安排就静默跳过</div>
+                  </div>
+                  <input
+                    type="time"
+                    className={styles.timeInput}
+                    value={desktopNotify.morning}
+                    disabled={!desktopNotify.enabled}
+                    aria-label="早上提醒时间"
+                    onChange={(e) => {
+                      if (e.target.value) void setDesktopNotify({ morning: e.target.value })
+                    }}
+                  />
+                </div>
+                <div className={styles.row}>
+                  <div className={styles.rowText}>
+                    <div className={styles.rowTitle}>晚上</div>
+                    <div className={styles.rowDesc}>全部完成也会发一条收工通知</div>
+                  </div>
+                  <input
+                    type="time"
+                    className={styles.timeInput}
+                    value={desktopNotify.evening}
+                    disabled={!desktopNotify.enabled}
+                    aria-label="晚上提醒时间"
+                    onChange={(e) => {
+                      if (e.target.value) void setDesktopNotify({ evening: e.target.value })
+                    }}
+                  />
+                </div>
+              </div>
+              <div className={styles.hint}>按本机时区；改完立即生效，错过触发点一小时内仍会补发</div>
+            </>
+          )}
         </div>
       </div>
     </div>

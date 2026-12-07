@@ -97,3 +97,37 @@
   color: var(--ink-3);
   text-align: center;
 }
+
+/* v8.118 桌面提醒：时间选择器（设置行右侧，直接点开系统时间面板） */
+.timeInput {
+  flex: none;
+  width: 78px;
+  padding: 2px 0;
+  border: 0;
+  background: transparent;
+  color: var(--ink);
+  font: inherit;
+  font-size: 14.5px;
+  font-variant-numeric: tabular-nums;
+  text-align: right;
+  cursor: pointer;
+  appearance: none;
+  -webkit-appearance: none;
+}
+
+.timeInput:disabled {
+  opacity: 0.42;
+  cursor: default;
+}
+
+.timeInput::-webkit-calendar-picker-indicator {
+  opacity: 0.5;
+  cursor: pointer;
+  margin-left: 2px;
+}
+
+.timeInput:focus-visible {
+  outline: 2px solid var(--accent, #2e4ba6);
+  outline-offset: 2px;
+  border-radius: 6px;
+}

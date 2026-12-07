@@ -302,6 +302,10 @@ export const SETTING_KEYS = [
   'show:habits',
   'show:notes',
   'show:review',
+  // v8.118：桌面提醒偏好（只有桌面壳读写；进白名单是为了备份/同步能带上）
+  'notify:enabled',
+  'notify:morning',
+  'notify:evening',
 ] as const
 
 export type SettingKey = (typeof SETTING_KEYS)[number]

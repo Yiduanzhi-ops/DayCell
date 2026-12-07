@@ -8,11 +8,20 @@ import type { JSX } from 'react'
 import { useApp } from '@/app/context'
 import styles from './ChangelogView.module.css'
 
-const CURRENT_VERSION = 'v8.117'
+const CURRENT_VERSION = 'v8.118'
 export { CURRENT_VERSION }
 
 /** 版本要点（倒序：最新在最前）。维护约定：发版时在数组头部插入新条目。 */
 const CHANGELOG: { version: string; date: string; items: string[] }[] = [
+  {
+    version: 'v8.118',
+    date: '2026-12-07',
+    items: [
+      '桌面版新增「每日提醒」：到点用系统通知告诉你今天还剩什么，早上、晚上各一条，时间可自己改',
+      '晚上全部完成会收到一条收工通知；早上如果今天本来就没安排，就不打扰你',
+      '只有桌面版有（网页和手机没有常驻进程）；只在本机算，不联网也不上传',
+    ],
+  },
   {
     version: 'v8.117',
     date: '2026-12-03',

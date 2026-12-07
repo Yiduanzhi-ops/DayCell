@@ -63,7 +63,9 @@ import {
   type SyncStatus,
   type GiteeConfig,
 } from '@core'
+import { buildDigest, DEFAULT_NOTIFY_PREFS, type Digest, type DigestSlot, type NotifyPrefs } from '@/core/notify'
 import type { CoreBundle } from './bootstrap'
+import { desktopShell, dnInvoke, dnListen, type DigestRequest } from './desktopNotify'
 import { buildTransport, readSyncConfig, writeSyncConfig } from './sync'
 
 export type View = 'day' | 'week' | 'month' | 'goals' | 'notes'
@@ -217,6 +219,8 @@ export interface AppState {
   settingsOpen: boolean
   /** v8.62：周视图显示习惯（默认关 = v8.41 现状；开则每日行列出习惯名+打卡态） */
   weekViewHabits: boolean
+  /** v8.118：桌面提醒偏好（仅桌面壳生效；网页/PWA 不读不写） */
+  desktopNotify: NotifyPrefs
 
   showTodo: boolean
   showProgress: boolean
@@ -429,6 +433,13 @@ export interface AppState {
   setWeekViewHabits(on: boolean): Promise<void>
   setSectionVisible(key: 'todo' | 'progress' | 'habits' | 'notes' | 'review', on: boolean): Promise<void>
 
+  // ---- v8.118：桌面提醒（09:00 / 17:20，系统通知） ----
+  setDesktopNotify(patch: Partial<NotifyPrefs>): Promise<void>
+  /** 幂等：读偏好 → 同步给 Rust → 注册摘要请求监听（主窗口重建后会重新加载并再调一次） */
+  initDesktopNotify(): Promise<void>
+  /** 按「今天」的真实数据算摘要（不看用户当前翻到哪一天） */
+  buildTodayDigest(slot: DigestSlot): Promise<Digest>
+
   // ---- v8.22：首次使用引导 ----
   openOnboarding(): void
   /** 关闭引导并写入本地标记（跳过 / 开始使用都会走到这里，之后不再自动弹出） */
@@ -505,6 +516,8 @@ export function createAppStore(
   let loadSeq = 0
   /** v9.66 跨天监听只挂一次 */
   let rolloverBound = false
+  /** v8.118 桌面提醒的摘要监听只挂一次 */
+  let notifyBound = false
   let toastSeq = 0
 
   /** v9.46 复盘自动句：按行移除；复盘变空则软删当天（v8.103 已不再写入，只留清理） */
@@ -612,6 +625,7 @@ export function createAppStore(
     changelogOpen: false,
     settingsOpen: false,
     weekViewHabits: false,
+    desktopNotify: { ...DEFAULT_NOTIFY_PREFS },
     showTodo: true,
     showProgress: true,
     showHabits: true,
@@ -2444,6 +2458,49 @@ export function createAppStore(
       else if (key === 'habits') set({ showHabits: on })
       else if (key === 'notes') set({ showNotes: on })
       else set({ showReview: on })
+    },
+
+    // ---- v8.118：桌面提醒 ----
+    async setDesktopNotify(patch) {
+      const next = { ...get().desktopNotify, ...patch }
+      set({ desktopNotify: next })
+      await repos.settings.set('notify:enabled', next.enabled)
+      await repos.settings.set('notify:morning', next.morning)
+      await repos.settings.set('notify:evening', next.evening)
+      await dnInvoke('notify_set_prefs', { prefs: next })
+    },
+
+    async initDesktopNotify() {
+      if (!desktopShell()) return
+      // 偏好以本地 settings 为准：store 可能还没 boot 完，这里再读一次，避免用默认值覆盖用户设置
+      const prefs: NotifyPrefs = {
+        enabled: (await repos.settings.get('notify:enabled', true)) as boolean,
+        morning: (await repos.settings.get('notify:morning', DEFAULT_NOTIFY_PREFS.morning)) as string,
+        evening: (await repos.settings.get('notify:evening', DEFAULT_NOTIFY_PREFS.evening)) as string,
+      }
+      set({ desktopNotify: prefs })
+      await dnInvoke('notify_set_prefs', { prefs })
+      // 监听只挂一次；主窗口被重建时整页会重新加载，模块状态随之重置，所以这里天然可重入
+      if (!notifyBound) {
+        notifyBound = true
+        await dnListen<DigestRequest>('notify:digest', (req) => {
+          void (async () => {
+            const d = await get().buildTodayDigest(req.slot)
+            await dnInvoke('notify_send', {
+              requestId: req.requestId,
+              title: d.title,
+              body: d.body,
+            })
+          })()
+        })
+      }
+      await dnInvoke('notify_ready')
+    },
+
+    async buildTodayDigest(slot) {
+      const today = get().today
+      const detail = await aggregates.aggregateDayDetail(today, { today })
+      return buildDigest(detail, slot)
     },
 
     // ---- v8.22：首次使用引导 ----

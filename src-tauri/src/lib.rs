@@ -21,6 +21,8 @@ use tauri::{AppHandle, Manager, PhysicalPosition, PhysicalSize, WindowEvent};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_global_shortcut::{GlobalShortcutExt, ShortcutState};
 
+mod notify;
+
 /// 面板尺寸：固定 414×896 逻辑 pt = iPhone 14 Pro Max 的视口尺寸。
 /// 用户要的是「点开就是手机上的 DayCell」，所以不按屏宽比例缩放；
 /// 只有屏幕装不下 896 时才整体等比缩小（保持手机比例）。
@@ -775,9 +777,18 @@ pub fn run() {
         .plugin(tauri_plugin_log::Builder::default().level(log::LevelFilter::Info).build())
         .plugin(tauri_plugin_global_shortcut::Builder::new().build())
         .plugin(tauri_plugin_autostart::Builder::new().build())
-        .invoke_handler(tauri::generate_handler![set_mode, ball_click, ball_drag])
+        .plugin(tauri_plugin_notification::init())
+        .invoke_handler(tauri::generate_handler![
+            set_mode,
+            ball_click,
+            ball_drag,
+            notify::notify_set_prefs,
+            notify::notify_send,
+            notify::notify_ready
+        ])
         .setup(|app| {
             let handle = app.handle().clone();
+            notify::init(&handle);
             // 面板窗口：跨 Space 浮层，启动时隐藏
             if let Some(win) = app.get_webview_window("main") {
                 set_float_behavior(&win);
