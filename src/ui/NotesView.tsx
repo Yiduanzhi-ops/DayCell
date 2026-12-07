@@ -11,6 +11,7 @@ import { NoteBody } from './NoteBody'
 import { dowOf, fromKey, loadLunar, lunarFullText, type DateKey, type NoteRecord } from '@core'
 import { ReportView } from './ReportView'
 import styles from './NotesView.module.css'
+import { askConfirm } from './confirm'
 
 /** v8.13：10 条一页（用户拍板）；复盘列表同规格（v8.42） */
 const PAGE_SIZE = 10
@@ -107,7 +108,9 @@ export function NotesView(): JSX.Element {
   )
 
   const onDelete = (n: NoteRecord): void => {
-    if (window.confirm(`删除这条想法？`)) void deleteNote(n.id)
+    void askConfirm('删除这条想法？').then((ok) => {
+      if (ok) void deleteNote(n.id)
+    })
   }
 
   // v8.42 复盘列表：每日一条、日期倒序、10 条/页，点条目进对应日视图

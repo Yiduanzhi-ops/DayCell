@@ -7,7 +7,7 @@
  *  5. 删除习惯 → 列表与今日区块都消失
  */
 // @vitest-environment jsdom
-import { describe, it, expect, vi, afterEach } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react'
 import { createMemoryStore, type DateKey } from '@core'
@@ -235,11 +235,10 @@ describe('习惯模块（v8.0）', () => {
     await openHabitSettings()
     await createHabit('喝水', null)
 
-    // 删除（confirm 弹窗 stub 为确认）
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(true)
+    // 删除（v8.120：走应用内确认层）
     fireEvent.click(screen.getByRole('button', { name: '删除习惯：喝水' }))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '删除' }))
     await waitFor(() => expect(screen.queryByText('喝水')).not.toBeInTheDocument())
-    confirmSpy.mockRestore()
 
     fireEvent.click(screen.getByRole('button', { name: '返回' }))
     expect(await screen.findByText(/还没有习惯，点这里去添加/)).toBeInTheDocument()

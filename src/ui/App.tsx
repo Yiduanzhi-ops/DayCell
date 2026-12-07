@@ -15,6 +15,7 @@ import { applyTheme } from '@/app/store'
 import { ensureFirstVisitMarks } from './telemetry'
 import { watchKeyboardInset } from './keyboardInset'
 import { TopBar } from './TopBar'
+import { ConfirmHost } from './confirm'
 import { TabBar } from './TabBar'
 import { DayView } from './DayView'
 import { WeekView } from './WeekView'
@@ -164,6 +165,7 @@ function Shell(): JSX.Element {
       {changelogOpen && <ChangelogView />}
       {settingsOpen && <SettingsView />}
       {onboardingOpen && <OnboardingView />}
+      <ConfirmHost />
     </div>
   )
 }

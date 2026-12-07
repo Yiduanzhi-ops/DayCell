@@ -12,6 +12,7 @@ import { formatMoney, parseAmount } from '@core'
 import { useApp } from '@/app/context'
 import { FormActs } from './forms'
 import styles from './detail.module.css'
+import { askConfirm } from './confirm'
 
 export function ExpenseSection({ dayWord }: { dayWord: string }): JSX.Element {
   const detail = useApp((s) => s.detail)
@@ -52,8 +53,8 @@ export function ExpenseSection({ dayWord }: { dayWord: string }): JSX.Element {
                 <button
                   className={styles.edel}
                   aria-label={`删除这笔支出：${formatMoney(x.amountCents)} 元`}
-                  onClick={() => {
-                    if (window.confirm('删除这笔支出？')) void deleteExpense(x.id)
+                  onClick={async () => {
+                    if (await askConfirm('删除这笔支出？')) void deleteExpense(x.id)
                   }}
                 >
                   ×

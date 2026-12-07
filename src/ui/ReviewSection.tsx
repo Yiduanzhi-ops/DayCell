@@ -13,6 +13,7 @@ import type { DateKey } from '@core'
 import { useApp } from '@/app/context'
 import { NoteBody } from './NoteBody'
 import styles from './detail.module.css'
+import { askConfirm } from './confirm'
 
 /** v8.42：编辑态（预填当日内容；「清空」= 当日复盘置墓碑） */
 const ReviewEdit = ({ initial, onDone }: { initial: string; onDone: () => void }): JSX.Element => {
@@ -45,8 +46,8 @@ const ReviewEdit = ({ initial, onDone }: { initial: string; onDone: () => void }
         <button
           className={styles.rcDel}
           aria-label="清空当天复盘"
-          onClick={() => {
-            if (window.confirm('清空当天复盘？')) void clear()
+          onClick={async () => {
+            if (await askConfirm('清空当天复盘？')) void clear()
           }}
         >
           清空

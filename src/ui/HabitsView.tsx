@@ -12,6 +12,7 @@ import type { HabitFreq, HabitRecord } from '@core'
 import { useApp } from '@/app/context'
 import { freqLabel } from './HabitSection'
 import styles from './HabitsView.module.css'
+import { askConfirm } from './confirm'
 
 const DOW_FULL = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'] as const
 /** v9.38 拖拽换序：只有左侧 ⠿ 柄可拖（按下即激活），行文字与空白处不再响应 */
@@ -235,8 +236,8 @@ export function HabitsView(): JSX.Element {
               <button
                 className={styles.delBtn}
                 aria-label={`删除习惯：${h.name}`}
-                onClick={() => {
-                  if (window.confirm(`删除习惯「${h.name}」？打卡记录一并删除。`)) void deleteHabit(h.id)
+                onClick={async () => {
+                  if (await askConfirm(`删除习惯「${h.name}」？打卡记录一并删除。`)) void deleteHabit(h.id)
                 }}
               >
                 删除

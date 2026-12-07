@@ -14,6 +14,7 @@ import { useApp } from '@/app/context'
 import { Check } from './icons'
 import { FormActs } from './forms'
 import styles from './detail.module.css'
+import { askConfirm } from './confirm'
 
 /** 'YYYY-MM-DD' → 'M/D'（顺延来源标签用） */
 const md = (k: string): string => `${Number(k.slice(5, 7))}/${Number(k.slice(8, 10))}`
@@ -189,8 +190,8 @@ export function TodoSection({ dayWord, date }: { dayWord: string; date?: DateKey
               <button
                 className={styles.tdel}
                 aria-label={`删除待办：${t.text}`}
-                onClick={() => {
-                  if (window.confirm(`删除待办「${t.text}」？`)) void deleteTodo(t.id)
+                onClick={async () => {
+                  if (await askConfirm(`删除待办「${t.text}」？`)) void deleteTodo(t.id)
                 }}
               >
                 ×

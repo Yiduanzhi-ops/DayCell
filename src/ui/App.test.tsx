@@ -9,7 +9,7 @@
  * 这里只验证"渲染 + 事件接线"没有断。
  */
 // @vitest-environment jsdom
-import { describe, it, expect, afterEach, vi } from 'vitest'
+import { describe, it, expect, afterEach } from 'vitest'
 import '@testing-library/jest-dom/vitest'
 import { render, screen, fireEvent, waitFor, cleanup, within } from '@testing-library/react'
 import { addDays, createMemoryStore, type DateKey } from '@core'
@@ -197,13 +197,15 @@ describe('App 冒烟', () => {
     fireEvent.keyDown(input, { key: 'Enter' })
     const del = await screen.findByLabelText('删除待办：要删的待办')
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    // v8.120：改用应用内确认层（桌面端 window.confirm 在 WKWebView 里恒 false）
     fireEvent.click(del)
-    expect(confirmSpy).toHaveBeenCalled()
+    const dialog = await screen.findByRole('alertdialog')
+    expect(dialog).toHaveAttribute('aria-label', '删除待办「要删的待办」？')
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
     expect(screen.getByLabelText('删除待办：要删的待办')).toBeInTheDocument()
 
-    confirmSpy.mockReturnValue(true)
     fireEvent.click(screen.getByLabelText('删除待办：要删的待办'))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '删除' }))
     await waitFor(() => expect(screen.queryByLabelText('删除待办：要删的待办')).not.toBeInTheDocument())
   })
 
@@ -212,13 +214,13 @@ describe('App 冒烟', () => {
     await store.getState().createNote('今日的想法')
     const del = await screen.findByLabelText('删除这条想法')
 
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
     fireEvent.click(del)
-    expect(confirmSpy).toHaveBeenCalled()
+    const dialog = await screen.findByRole('alertdialog')
+    fireEvent.click(within(dialog).getByRole('button', { name: '取消' }))
     expect(screen.getByText('今日的想法')).toBeInTheDocument()
 
-    confirmSpy.mockReturnValue(true)
     fireEvent.click(screen.getByLabelText('删除这条想法'))
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '删除' }))
     await waitFor(() => expect(screen.queryByText('今日的想法')).not.toBeInTheDocument())
   })
 
@@ -723,16 +725,14 @@ describe('v8.13 想法 tab（5 tab 布局 / 列表 / 分页 / 点击进日视图
     await waitFor(() => expect(document.body.textContent).toContain('改过的念头'))
     expect(screen.queryByLabelText('编辑想法')).not.toBeInTheDocument()
 
-    // 删除需确认：confirm 取消不删、确认后删除
-    const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false)
+    // 删除需确认：浮层取消不删、确认后删除
     fireEvent.click(screen.getAllByRole('button', { name: '删除这条想法' })[0])
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '取消' }))
     await waitFor(() => expect(document.body.textContent).toContain('改过的念头'))
-    expect(confirmSpy).toHaveBeenCalled()
-    confirmSpy.mockReturnValue(true)
     fireEvent.click(screen.getAllByRole('button', { name: '删除这条想法' })[0])
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: '删除' }))
     await waitFor(() => expect(document.body.textContent).toContain('共 1 条想法'))
     expect(document.body.textContent).not.toContain('改过的念头')
-    confirmSpy.mockRestore()
   })
 
   it('v8.92 想法正文只读：点内容不进编辑，改走「编辑」按钮', async () => {

@@ -1,0 +1,86 @@
+/* v8.120 确认浮层：居中卡片，遮罩压暗，按钮左右分栏（取消 / 危险操作） */
+.mask {
+  position: fixed;
+  inset: 0;
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+  background: rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(2px);
+  -webkit-backdrop-filter: blur(2px);
+  animation: fade 0.14s ease-out;
+}
+
+.card {
+  width: 288px;
+  max-width: 100%;
+  overflow: hidden;
+  border-radius: 14px;
+  background: var(--bg);
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  animation: pop 0.16s cubic-bezier(0.2, 0.9, 0.3, 1.1);
+}
+
+.text {
+  padding: 20px 18px 18px;
+  color: var(--ink);
+  font-size: 15px;
+  line-height: 1.45;
+  text-align: center;
+  word-break: break-word;
+}
+
+.btns {
+  display: flex;
+  border-top: 1px solid var(--line);
+}
+
+.cancel,
+.ok {
+  flex: 1;
+  height: 46px;
+  border: 0;
+  background: transparent;
+  color: var(--ink-2);
+  font: inherit;
+  font-size: 16px;
+  cursor: pointer;
+  transition: background-color 0.12s ease;
+}
+
+.cancel:active,
+.ok:active {
+  background: var(--bg-hover);
+}
+
+.ok {
+  color: var(--accent);
+  font-weight: 600;
+  border-left: 1px solid var(--line);
+}
+
+.danger {
+  color: #d4352c;
+}
+
+@keyframes fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes pop {
+  from {
+    opacity: 0;
+    transform: scale(0.94);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .mask,
+  .card {
+    animation: none;
+  }
+}

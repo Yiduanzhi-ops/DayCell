@@ -16,6 +16,7 @@ import { addDays, dowOf, startOfWeek } from '@core'
 import type { AnniversaryInput, AnniversaryRecord } from '@core'
 import { useApp } from '@/app/context'
 import styles from './AnnivSettings.module.css'
+import { askConfirm } from './confirm'
 
 type Freq = 'none' | 'yearly' | 'monthly' | 'weekly'
 
@@ -112,8 +113,8 @@ export function AnnivSettings(): JSX.Element {
                 <button
                   className={styles.delBtn}
                   aria-label={`删除${r.title}`}
-                  onClick={() => {
-                    if (window.confirm(`删除特殊日「${r.title}」？`)) void deleteAnniversary(r.id)
+                  onClick={async () => {
+                    if (await askConfirm(`删除特殊日「${r.title}」？`)) void deleteAnniversary(r.id)
                   }}
                 >
                   删除

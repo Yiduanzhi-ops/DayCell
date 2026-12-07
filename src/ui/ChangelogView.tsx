@@ -8,11 +8,20 @@ import type { JSX } from 'react'
 import { useApp } from '@/app/context'
 import styles from './ChangelogView.module.css'
 
-const CURRENT_VERSION = 'v8.119'
+const CURRENT_VERSION = 'v8.120'
 export { CURRENT_VERSION }
 
 /** 版本要点（倒序：最新在最前）。维护约定：发版时在数组头部插入新条目。 */
 const CHANGELOG: { version: string; date: string; items: string[] }[] = [
+  {
+    version: 'v8.120',
+    date: '2026-12-07',
+    items: [
+      '修好桌面版删不掉东西的问题：桌面壳用的是系统内核的网页壳，不认识浏览器自带的确认弹窗，点删除等于点了「取消」',
+      '确认框改成应用内自己画的：居中卡片、取消 / 删除两个按钮，Esc 关掉也算取消',
+      '同一问题一起修的还有 6 处：想法、支出、复盘清空、习惯、特殊日、想法列表的删除',
+    ],
+  },
   {
     version: 'v8.119',
     date: '2026-12-07',

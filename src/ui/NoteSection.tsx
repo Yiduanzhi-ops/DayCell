@@ -12,6 +12,7 @@ import { useApp } from '@/app/context'
 import { FormActs } from './forms'
 import { NoteBody } from './NoteBody'
 import styles from './detail.module.css'
+import { askConfirm } from './confirm'
 
 /** createdAt → 'HH:MM'。UI 层允许用 Date（core 才有铁律约束） */
 const hhmm = (ms: number): string => {
@@ -85,8 +86,8 @@ export function NoteSection({ dayWord, date }: { dayWord: string; date?: DateKey
                 <button
                   className={styles.ndel}
                   aria-label="删除这条想法"
-                  onClick={() => {
-                    if (window.confirm('删除这条想法？')) void deleteNote(n.id)
+                  onClick={async () => {
+                    if (await askConfirm('删除这条想法？')) void deleteNote(n.id)
                   }}
                 >
                   ×
