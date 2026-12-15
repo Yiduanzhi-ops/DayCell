@@ -8,7 +8,7 @@ import { describe, expect, it } from 'vitest'
 import { createFakeClock, type FakeClock } from './clock'
 import { createSeqIdGen } from './id'
 import type { PinnedTodoDraft } from './pinned'
-import { planPinnedTodos, planSubtaskTodoDedupe } from './pinned'
+import { planPinnedTodos, planStaleSubtaskTodos, planSubtaskTodoDedupe } from './pinned'
 import { createRepos, type Repos } from './repo'
 import { createMemoryStore } from './store/memory'
 import type { DateKey, SubtaskRecord, TodoRecord } from './types'
@@ -104,6 +104,56 @@ describe('v8.108 planPinnedTodos（常驻推进每日补建）', () => {
     expect(on2.updatedAt).toBe(on1.updatedAt)
     const off = await repos.subtasks.setPinned(sub.id, false)
     expect(off.pinned).toBeUndefined()
+  })
+})
+
+describe('v8.121 planStaleSubtaskTodos（当天残留推进项回收）', () => {
+  const D = '2026-12-15' as DateKey
+
+  const todo = (id: string, over: Partial<TodoRecord> = {}): TodoRecord => ({
+    id,
+    type: 'todo',
+    date: D,
+    text: '背单词',
+    done: false,
+    subtaskId: 'sub-1',
+    createdAt: 1000,
+    updatedAt: 1000,
+    deleted: false,
+    ...over,
+  })
+
+  const sub = (over: Partial<SubtaskRecord> = {}): SubtaskRecord => ({
+    id: 'sub-1',
+    type: 'subtask',
+    goalId: 'g-1',
+    title: '背单词',
+    done: false,
+    createdAt: 1000,
+    updatedAt: 1000,
+    deleted: false,
+    ...over,
+  })
+
+  it('子任务已移出（pinned 不是 true）→ 当天未勾选的行回收', () => {
+    const rows = planStaleSubtaskTodos([todo('a')], [sub()])
+    expect(rows.map((r) => r.id)).toEqual(['a'])
+    // pinned=false 与字段缺失（旧数据/移出后删字段）都要回收
+    expect(planStaleSubtaskTodos([todo('a')], [sub({ pinned: false })])).toHaveLength(1)
+  })
+
+  it('仍在每天推进 → 保留；已勾选的当天行 → 保留（完成当天记录）', () => {
+    expect(planStaleSubtaskTodos([todo('a')], [sub({ pinned: true })])).toEqual([])
+    expect(planStaleSubtaskTodos([todo('b', { done: true })], [sub()])).toEqual([])
+    // 勾完成只写 workDates、不回写待办 done，这类行同样要保留
+    expect(planStaleSubtaskTodos([todo('c')], [sub({ workDates: [D] })])).toEqual([])
+  })
+
+  it('子任务已删除/不存在 → 回收幽灵行；普通待办、墓碑一律不动', () => {
+    expect(planStaleSubtaskTodos([todo('a')], [sub({ deleted: true })])).toHaveLength(1)
+    expect(planStaleSubtaskTodos([todo('a')], [])).toHaveLength(1)
+    expect(planStaleSubtaskTodos([todo('plain', { subtaskId: undefined })], [])).toEqual([])
+    expect(planStaleSubtaskTodos([todo('gone', { deleted: true })], [])).toEqual([])
   })
 })
 

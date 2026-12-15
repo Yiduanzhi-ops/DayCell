@@ -8,11 +8,20 @@ import type { JSX } from 'react'
 import { useApp } from '@/app/context'
 import styles from './ChangelogView.module.css'
 
-const CURRENT_VERSION = 'v8.120'
+const CURRENT_VERSION = 'v8.121'
 export { CURRENT_VERSION }
 
 /** 版本要点（倒序：最新在最前）。维护约定：发版时在数组头部插入新条目。 */
 const CHANGELOG: { version: string; date: string; items: string[] }[] = [
+  {
+    version: 'v8.121',
+    date: '2026-12-15',
+    items: [
+      '修好「关掉每日推进后，今天还挂着一条」：以前只在关掉的那一端删当天记录，另一端和手机网页端会留着，明天才自己消失',
+      '现在打开今天会自动对账：只要这条推进已经关掉（或子任务已删），当天的残留行撤掉，各端一致',
+      '已经打卡的那条不会被撤，完成当天的记录照旧留着',
+    ],
+  },
   {
     version: 'v8.120',
     date: '2026-12-07',
