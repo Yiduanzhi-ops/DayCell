@@ -33,6 +33,7 @@ import {
   weekKeys,
   sortHabits,
   planPinnedTodos,
+  planStaleSubtaskTodos,
   planSubtaskTodoDedupe,
   type AnniversaryInput,
   type AnniversaryRecord,
@@ -551,7 +552,16 @@ export function createAppStore(
           changed = true
         }
       }
-      const drafts = planPinnedTodos(subtasks, goals, existing)
+      // v8.121 反向收敛：先清掉当天「子任务已移出/已删」的残留行，再按最新状态补建。
+      // 补建只认 pinned，移出只改 pin；两端顺序错开时会留下无主行，且会随同步扩散。
+      let current = await repos.todos.byDate(date)
+      const stale = planStaleSubtaskTodos(current, subtasks)
+      if (stale.length > 0) {
+        for (const t of stale) await repos.todos.softDelete(t.id)
+        current = await repos.todos.byDate(date)
+        changed = true
+      }
+      const drafts = planPinnedTodos(subtasks, goals, current)
       if (drafts.length === 0) return changed
       for (const d of drafts) {
         await repos.todos.create(date, d.text, undefined, undefined, d.subtaskId, d.goalTitle)
@@ -1126,6 +1136,9 @@ export function createAppStore(
         const d = get().goalDetail
         const subtask = d?.subtasks.find((x) => x.id === subtaskId)
         const next = await repos.subtasks.setPinned(subtaskId, false)
+        // v8.121 先等在途补建落地：它可能拿着「pinned 还是 true」的旧快照，
+        // 不等待就会把刚移出的今天这条又建回来（表现为「移出了今天还在」）。
+        if (pinnedLock) await pinnedLock
         // 撤掉今天这条（历史的日子不动）；如果这条已经勾了，同步撤销今天的打卡
         const existing = await repos.todos.byDate(date)
         const todos = existing.filter((t) => t.subtaskId === subtaskId)

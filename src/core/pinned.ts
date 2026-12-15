@@ -51,6 +51,36 @@ export function planPinnedTodos(
 }
 
 /**
+ * v8.121 反向收敛：算出当天该被回收的推进项。
+ *
+ * 背景：补建与「移出」是两条独立路径——补建读 `pinned === true`，移出只改子任务上的
+ * pin 开关、并顺手删掉**执行那一端**当天的行。跨端（桌面 ↔ 手机网页）或同步顺序错开时，
+ * 「已移出」先改 pin、补建后到达，就会留下当天一条无主行；这条行还会随同步扩散到所有端，
+ * 表现为「退出了每天推进，今天却还在，明天才没有」。
+ *
+ * 口径：
+ *  - 只看当天已有行里 `subtaskId` 非空、未勾选（`done=false`）的推进项；
+ *  - 子任务已删除/不存在 → 回收（幽灵行）；
+ *  - 子任务 `pinned !== true` → 回收（已移出，或完成时自动解除）；
+ *  - **已勾选的当天行保留**（v8.108 完成即保留当天记录），历史日子的行一律不碰。
+ */
+export function planStaleSubtaskTodos(
+  existing: readonly TodoRecord[],
+  subtasks: readonly SubtaskRecord[],
+): TodoRecord[] {
+  const byId = new Map(subtasks.filter((s) => !s.deleted).map((s) => [s.id, s]))
+  return existing.filter((t) => {
+    if (t.deleted || !t.subtaskId || t.done) return false
+    const sub = byId.get(t.subtaskId)
+    if (!sub) return true
+    if (sub.pinned === true) return false
+    // 当天已打卡（日视图按 workDates 判完成）→ 保留，与「完成即保留当天记录」一致
+    if ((sub.workDates ?? []).includes(t.date)) return false
+    return true
+  })
+}
+
+/**
  * v9.69 同一子任务同一天只应有一条活待办。历史竞态/跨设备同步可能留下多条，
  * 这里给出「保留哪条、软删哪些条」的确定性方案。
  *

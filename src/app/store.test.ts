@@ -1082,6 +1082,38 @@ describe('v9.69 目标推进重复行收敛', () => {
     const rows = (await bundle.repos.todos.byDate(TODAY)).filter((t) => t.subtaskId === sub.id)
     expect(rows).toHaveLength(1)
   })
+
+  it('v8.121 另一端已移出：当天残留推进项在 refresh 时回收，不再显示', async () => {
+    const { app, bundle } = await makeApp()
+    const { sub } = await seedSubtask(bundle)
+    // 模拟「另一端补建后同步过来」的残留：行在，但子任务的 pin 已被另一端关掉
+    await bundle.repos.todos.create(TODAY, '背单词', undefined, undefined, sub.id, '考研')
+    await bundle.repos.subtasks.setPinned(sub.id, false)
+
+    await S(app).refresh()
+
+    const rows = (await bundle.repos.todos.byDate(TODAY)).filter((t) => t.subtaskId === sub.id)
+    expect(rows).toHaveLength(0)
+    expect(S(app).detail!.progress).toEqual([])
+  })
+
+  it('v8.121 仍在每天推进时不清行；已勾选的当天记录也保留', async () => {
+    const { app, bundle } = await makeApp()
+    const { sub } = await seedSubtask(bundle)
+    await bundle.repos.subtasks.setPinned(sub.id, true)
+    const kept = await bundle.repos.todos.create(TODAY, '背单词', undefined, undefined, sub.id, '考研')
+    await S(app).refresh()
+    expect((await bundle.repos.todos.byDate(TODAY)).filter((t) => t.subtaskId === sub.id)).toHaveLength(1)
+
+    // 完成即自动解除 pin，但今天这条已勾的记录要留着（v8.108 口径）
+    await bundle.repos.todos.toggle(kept.id, TODAY)
+    await bundle.repos.subtasks.setWork(sub.id, TODAY, true)
+    await bundle.repos.subtasks.setPinned(sub.id, false)
+    await S(app).refresh()
+    const after = (await bundle.repos.todos.byDate(TODAY)).filter((t) => t.subtaskId === sub.id)
+    expect(after).toHaveLength(1)
+    expect(after[0]!.done).toBe(true)
+  })
 })
 
 describe('v8.74 周/月报告', () => {
