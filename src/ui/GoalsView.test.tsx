@@ -245,20 +245,21 @@ describe('目标详情（v9.46 原型口径）', () => {
     expect(sub.workDates ?? []).not.toContain(TODAY)
   })
 
-  it('v9.66 今天已加入：开关未开时副行标「今天已加入」，打开开关不重复建行', async () => {
+  it('v8.121 旧版「加入今日」的残留行：refresh 时回收，副行不再标「今天已加入」', async () => {
     const { store, bundle } = await renderApp()
     await seedGoal(store)
     await openGoalUI()
     const stageId = await addStage(store, '基础学习')
     const sid = await addSub(store, '整理错题本', stageId)
-    // 旧版「加入今日」留下的行：有今天的待办，但没有 pinned
+    // 另一端补建后同步过来的残留：有今天的待办，但子任务已不是「每天推进」
     await bundle.repos.todos.create(TODAY, '整理错题本', undefined, undefined, sid, '复习考公')
     await store.getState().refresh()
 
     await waitFor(() =>
       expect(screen.getByRole('button', { name: '每日推进：整理错题本' })).toHaveAttribute('aria-pressed', 'false'),
     )
-    expect(screen.getByText('打卡 0 天 · 今天已加入')).toBeInTheDocument()
+    expect(screen.queryByText('打卡 0 天 · 今天已加入')).not.toBeInTheDocument()
+    expect((await bundle.repos.todos.byDate(TODAY)).filter((t) => t.subtaskId === sid && !t.deleted)).toHaveLength(0)
 
     fireEvent.click(screen.getByRole('button', { name: '每日推进：整理错题本' }))
     await waitFor(() =>
